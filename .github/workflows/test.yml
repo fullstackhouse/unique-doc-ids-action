@@ -1,0 +1,24 @@
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tests/run.sh
+
+  # The action must work when consumed the way consumers consume it, not only as a bare script.
+  self:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p tests/fixture && touch tests/fixture/SPEC-001-a.md tests/fixture/SPEC-002-b.md
+      - uses: ./
+        with:
+          dir: tests/fixture

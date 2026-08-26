@@ -1,0 +1,70 @@
+name: Unique Doc IDs
+description: Fail when two documents in a directory claim the same id (SPEC-031, ADR-007, …)
+author: Full Stack House
+
+branding:
+  icon: hash
+  color: purple
+
+inputs:
+  dir:
+    description: Directory holding the documents, relative to the repo root.
+    required: false
+    default: docs/specs
+  prefix:
+    description: Filename prefix that marks a numbered document.
+    required: false
+    default: 'SPEC-'
+  id-width:
+    description: >-
+      Exact number of digits in an id. Fixed on purpose — with a variable width, SPEC-31-x.md parses
+      as id "31" and is never compared against SPEC-031-x.md. Off-width names fail as malformed.
+    required: false
+    default: '3'
+  ignore:
+    description: Space-separated filename globs to skip (templates, indexes).
+    required: false
+    default: 'SPEC-000-template.md'
+  known-duplicates:
+    description: >-
+      Space-separated ids that already collide on the base branch and are grandfathered in, so the
+      guard can land green on a repo with existing debt and still fail on every NEW collision. The
+      list only shrinks: an entry that is no longer duplicated fails the build on the base branch.
+    required: false
+    default: ''
+  check-open-prs:
+    description: >-
+      off | warning | error. Warn when another open PR claims the same id. An early warning, not a
+      gate — an open PR may never merge, so an id it holds is not really taken. Off by default.
+    required: false
+    default: 'off'
+  github-token:
+    description: Token used to list open PRs. Only needed when check-open-prs is not "off".
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check for duplicate ids
+      shell: bash
+      run: |
+        "${{ github.action_path }}/scripts/check.sh" \
+          --dir "${{ inputs.dir }}" \
+          --prefix "${{ inputs.prefix }}" \
+          --id-width "${{ inputs.id-width }}" \
+          --ignore "${{ inputs.ignore }}" \
+          --known "${{ inputs.known-duplicates }}"
+
+    - name: Check ids claimed by other open PRs
+      if: inputs.check-open-prs != 'off' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        "${{ github.action_path }}/scripts/open-prs.sh" \
+          --dir "${{ inputs.dir }}" \
+          --prefix "${{ inputs.prefix }}" \
+          --mode "${{ inputs.check-open-prs }}" \
+          --repo "${{ github.repository }}" \
+          --pr "${{ github.event.pull_request.number }}"

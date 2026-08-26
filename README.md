@@ -61,11 +61,32 @@ id.
 **Run it on `push` to the base branch, not only on `pull_request`.** A `pull_request` build checks
 out `refs/pull/N/merge`, which GitHub computes lazily — on a live PR we measured it three weeks
 behind the real base. A PR can therefore be green against a base that has since gained a colliding
-id, merge, and land the collision silently. The `push` run is what makes the guard never silently
-wrong.
+id, merge, and land the collision silently. The `push` run is what catches those.
 
 **Do not run it behind a `paths` / `dorny/paths-filter` gate.** Filters usually exclude `docs/**`
 and `**/*.md`, and a docs-only PR is exactly how a duplicate id arrives.
+
+**Route the base-branch failure somewhere a human reads.** This is the step that is easiest to skip
+and costs the most. When the guard fails on `push`, the offending PR has already merged and its
+author has moved on — the only signals are a red mark on a commit nobody revisits and whatever mail
+GitHub sends the person who pressed Merge. Detection nobody is told about is not detection, and a
+collision is cheap to fix the hour it lands and expensive a month later. Add whatever your repo
+already uses for CI alerts as a final step in the same job:
+
+```yaml
+      - name: Notify on failure
+        if: failure() && github.ref_name == 'main'
+        uses: fullstackhouse/slack-notify-action@v1   # or your own alerting step
+        with:
+          bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          channel: "#your-alerts"
+          title: "Duplicate spec number on main"
+          message: "Two documents under `docs/specs/` claim the same id. Renumber now, while almost nothing cites it yet."
+          status: failure
+```
+
+Guard it on the base branch: on a `pull_request` the red check already sits on a PR its author is
+looking at, so alerting there is noise.
 
 **Make it a required status check, with "require branches to be up to date" on.** Without that
 setting the merge ref is never recomputed and the race above stays open; with it, GitHub serializes

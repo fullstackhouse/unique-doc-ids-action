@@ -27,10 +27,12 @@ annotate() {
   if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then echo "::$1::$2"; else echo "[$1] $2" >&2; fi
 }
 
-# ids added by THIS pr, under $dir
+# ids touched by a PR, under $dir. Every filter here is allowed to match nothing: a PR that touches
+# no spec is the common case, and `grep` exiting 1 on no-match would take the whole script down
+# through `pipefail` — which is exactly how this first shipped broken.
 ids_of() { # pr number
   gh pr view "$1" --repo "$repo" --json files --jq '.files[].path' 2>/dev/null \
-    | grep -E "^${dir}/${prefix}[0-9]+[a-z]*-.+\.md$" \
+    | { grep -E "^${dir}/${prefix}[0-9]+[a-z]*-.+\.md$" || true; } \
     | sed -E "s|^${dir}/${prefix}([0-9]+[a-z]*)-.*|\1|" | sort -u
 }
 
@@ -50,5 +52,10 @@ for other in $others; do
   done
 done
 
-[[ $status -eq 0 ]] && echo "no id overlap with the $(printf '%s\n' "$others" | grep -c . || echo 0) other open PRs."
+if [[ $status -eq 0 ]]; then
+  echo "no id overlap with the $(printf '%s\n' "$others" | grep -c . || echo 0) other open PR(s)."
+fi
+# In warning mode this script reports; it never decides. Guard it here as well as at each annotate
+# call, so a future edit cannot quietly turn the early warning into a gate.
+[[ "$mode" == "warning" ]] && exit 0
 exit $status

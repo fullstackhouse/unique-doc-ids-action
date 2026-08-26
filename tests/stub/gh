@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Minimal `gh` stub for tests. GH_STUB_FILES_<pr> gives a PR's file list; GH_STUB_OPEN lists PRs.
+case "$1 $2" in
+  "pr view")
+    pr="$3"; var="GH_STUB_FILES_${pr}"; printf '%s\n' "${!var:-}" | grep -v '^$' || true ;;
+  "pr list")
+    printf '%s\n' ${GH_STUB_OPEN:-} ;;
+  *) exit 1 ;;
+esac

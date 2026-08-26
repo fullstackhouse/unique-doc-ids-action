@@ -51,6 +51,33 @@ expect "custom prefix works" 1 $check --dir "$d" --prefix "ADR-" --ignore ""
 mkdir -p "$tmp/dirs/SPEC-009-plans"; : > "$tmp/dirs/SPEC-001-a.md"
 expect "a directory named like a doc is skipped" 0 $check --dir "$tmp/dirs"
 
+
+# --- open-prs.sh ------------------------------------------------------------------------------
+# `gh` is stubbed; these cover the wiring and the failure modes, not GitHub itself.
+openprs=./scripts/open-prs.sh
+export PATH="$PWD/tests/stub:$PATH"
+
+echo
+export GH_STUB_OPEN="2"
+GH_STUB_FILES_1="" GH_STUB_FILES_2="docs/specs/SPEC-001-a.md" \
+  expect "a PR touching no specs exits clean (grep matched nothing)" 0 \
+  $openprs --dir docs/specs --pr 1 --repo o/r --mode warning
+
+GH_STUB_FILES_1="docs/specs/SPEC-001-a.md" GH_STUB_FILES_2="docs/specs/SPEC-002-b.md" \
+  expect "no overlap exits clean" 0 \
+  $openprs --dir docs/specs --pr 1 --repo o/r --mode warning
+
+GH_STUB_FILES_1="docs/specs/SPEC-001-a.md" GH_STUB_FILES_2="docs/specs/SPEC-001-b.md" \
+  expect "overlap in warning mode still exits 0" 0 \
+  $openprs --dir docs/specs --pr 1 --repo o/r --mode warning
+
+GH_STUB_FILES_1="docs/specs/SPEC-001-a.md" GH_STUB_FILES_2="docs/specs/SPEC-001-b.md" \
+  expect "overlap in error mode exits 1" 1 \
+  $openprs --dir docs/specs --pr 1 --repo o/r --mode error
+
+expect "mode=off is a no-op" 0 $openprs --dir docs/specs --pr 1 --repo o/r --mode off
+expect "no PR number is a no-op" 0 $openprs --dir docs/specs --repo o/r --mode warning
+
 echo
 echo "$pass passed, $fail failed"
 [[ $fail -eq 0 ]]

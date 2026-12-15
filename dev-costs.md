@@ -1,8 +1,10 @@
 # What developing unique-doc-ids-action costs
 
 CI is free: a public repo on GitHub-hosted runners. The action itself runs in its callers' jobs,
-on their bill: one dependency-free bash step, plus one `gh` call per open PR when
-`check-open-prs` is on. A change that makes it slower, or adds steps, costs every caller.
+on their bill: one dependency-free bash step and, with `check-open-prs` on, a second step on
+`pull_request` events that calls `gh` twice plus once per other open PR. A change that makes it
+slower or adds steps costs every caller, so its PR states the added time or `gh` calls per caller
+run too.
 
 ## Before you add CI work
 
